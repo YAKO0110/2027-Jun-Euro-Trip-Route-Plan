@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>旅遊規劃器</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--tx:#1f2937;--mut:#6b7280;--ac:#0f766e;--ln:#e5e7eb;--warn:#b91c1c}
+@media (prefers-color-scheme:dark){:root{--bg:#14171a;--card:#1e2328;--tx:#e5e7eb;--mut:#9ca3af;--ac:#2dd4bf;--ln:#323941;--warn:#f87171}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.5 system-ui,"Noto Sans TC",sans-serif}
+header{background:var(--card);border-bottom:1px solid var(--ln);padding:10px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+header label{display:flex;flex-direction:column;font-size:12px;color:var(--mut);gap:2px}
+#title{font-size:18px;font-weight:700;min-width:200px}
+input,select,textarea,button{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--ln);border-radius:8px;padding:5px 8px;max-width:100%}
+button{cursor:pointer}button.p{background:var(--ac);border-color:var(--ac);color:#fff}
+.chip{margin-left:auto;font-weight:700;color:var(--ac);font-size:15px;align-self:center}
+main{display:grid;grid-template-columns:minmax(340px,470px) 1fr;gap:12px;padding:12px}
+@media(max-width:860px){main{grid-template-columns:1fr}.mapwrap{order:-1;position:static!important}#map{height:45vh!important}}
+.tabs{display:flex;gap:6px;margin-bottom:8px}.tabs button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+details{background:var(--card);border:1px solid var(--ln);border-radius:10px;margin-bottom:8px}
+summary{padding:8px 10px;cursor:pointer;display:flex;gap:8px;align-items:center;list-style:none}
+summary .n{background:var(--ac);color:#fff;border-radius:50%;min-width:22px;height:22px;text-align:center;font-size:12px;line-height:22px}
+summary .nm{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}summary .d,summary .c{color:var(--mut);font-size:12px}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:4px 10px 10px}
+.g label{display:flex;flex-direction:column;font-size:12px;color:var(--mut)}.g .w{grid-column:1/-1}
+.g input,.g select,.g textarea{width:100%}
+.row{display:flex;gap:6px;flex-wrap:wrap;grid-column:1/-1}.seg{grid-column:1/-1;font-size:12px;background:var(--bg);border-radius:8px;padding:6px 8px;color:var(--mut)}
+.sub{grid-column:1/-1;font-weight:700;font-size:12px;color:var(--ac);margin-top:4px}
+.mapwrap{position:sticky;top:8px;align-self:start;background:var(--card);border:1px solid var(--ln);border-radius:12px;overflow:hidden}
+#map{height:calc(100vh - 150px);min-height:380px}
+.bar{display:flex;gap:8px;align-items:center;padding:8px;flex-wrap:wrap;border-top:1px solid var(--ln);font-size:13px}
+#msg{padding:6px 10px;background:#fff3cd;color:#664d03;font-size:13px}
+.pin{width:26px;height:26px;border-radius:50%;background:#fff;color:#222;border:3px solid var(--ac);font:700 11px/20px system-ui;text-align:center}.pin.on{background:var(--ac);color:#fff}
+.tr{width:28px;height:28px;border-radius:50%;background:#fff;border:2px solid #555;font-size:16px;line-height:24px;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:10px;padding:12px;margin-bottom:8px}
+table{width:100%;border-collapse:collapse}td,th{padding:4px 6px;border-bottom:1px solid var(--ln);text-align:left}td.r,th.r{text-align:right}
+.bg{height:8px;border-radius:4px;background:var(--ln);overflow:hidden}.bg i{display:block;height:100%}
+.det{grid-column:1/-1;background:var(--bg);border-radius:8px;padding:6px 10px}.det ul{margin:0;padding-left:18px}.det:empty{display:none}
+#pa{display:none}
+@media print{body>*:not(#pa){display:none!important}body{background:#fff}#pa{display:block;color:#000;font-size:12px}
+#pa h1{font-size:22px;margin:0 0 4px}#pa h2{font-size:15px;border-bottom:2px solid #0f766e;margin:16px 0 6px;padding-bottom:2px}#pa h3{font-size:13px;margin:0 0 2px}#pa p{margin:2px 0}
+#pa table{width:100%;border-collapse:collapse}#pa td,#pa th{border:1px solid #aaa;padding:3px 5px;font-size:11px;text-align:left;vertical-align:top}#pa th{background:#eee}#pa td.r{text-align:right}
+.ps{break-inside:avoid;margin-bottom:10px;padding-bottom:6px;border-bottom:1px dotted #999}#pa ul{margin:2px 0 2px 16px;padding:0}}
+#cap{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);z-index:1200;max-width:92%;background:rgba(15,23,42,.88);color:#fff;border-radius:20px;padding:6px 14px;font-size:13px;pointer-events:none;text-align:center}
+.ht{display:inline-block;white-space:nowrap;background:#fff;color:#5b21b6;border:2px solid #7c3aed;border-radius:12px;padding:1px 8px;font:700 12px/18px system-ui;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.strip{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:4px;margin-bottom:6px}
+.sc{color:#fff;border-radius:8px;padding:4px 2px;text-align:center;font-size:11px;line-height:1.3;cursor:pointer}.sc b{display:block;font-size:12px}
+.lg{display:inline-flex;align-items:center;gap:4px;margin:2px 10px 6px 0;font-size:12px}.lg i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.dc{background:var(--card);border:1px solid var(--ln);border-radius:10px;margin-bottom:8px;overflow:hidden;cursor:pointer}
+.dh{padding:8px 10px;font-weight:600}.ds{display:flex;gap:8px;padding:3px 10px}.ms{font-size:18px;line-height:1.4}.ds ul{margin:2px 0 4px;padding-left:16px}
+.dl{color:#fff;padding:6px 10px;font-size:13px}.dl small{opacity:.9}
+.over{color:var(--warn);font-weight:700}.mut{color:var(--mut);font-size:12px}
+</style>
+</head>
+<body>
+<header>
+<label>旅程名稱<input id="title" data-h="title"></label>
+<label>出發日<input type="date" id="start" data-h="start"></label>
+<label>人數<input type="number" min="1" id="n" data-h="n" style="width:64px"></label>
+<label>幣別<input id="cur" data-h="cur" style="width:64px"></label>
+<label>匯率(1 外幣=台幣)<input type="number" step="any" id="rate" data-h="rate" style="width:90px"></label>
+<label>預算上限<input type="number" min="0" id="cap" data-h="cap" style="width:100px"></label>
+<button id="prt" class="p">🖨 列印行程</button><button id="exp">匯出</button><button id="impb">匯入</button><button id="reset">重設</button><input type="file" id="imp" accept=".json" hidden>
+<span class="chip" id="tot"></span>
+</header>
+<main>
+<section>
+<div class="tabs"><button class="on" data-t="plan">🗓 行程</button><button data-t="day">📅 每日</button><button data-t="bud">💰 預算</button></div>
+<div id="plan"><div id="list"></div><button class="p" id="add">＋ 新增景點</button></div>
+<div id="day" hidden></div>
+<div id="bud" hidden></div>
+</section>
+<section class="mapwrap">
+<div id="msg" hidden></div><div style="position:relative"><div id="map"></div><div id="cap" hidden></div></div>
+<div class="bar"><button class="p" id="play">▶ 播放路線</button>
+<select id="spd"><option value="4000">慢</option><option value="2500" selected>中</option><option value="1300">快</option></select>
+<label><input type="checkbox" id="road"> 巴士/租車用道路路徑</label>
+<select id="base"><option value="carto">CARTO 淡色</option><option value="osm">OpenStreetMap</option><option value="google">Google 地圖</option></select><button id="gk" title="Google 金鑰">🔑</button></div>
+</section>
+</main>
+<div id="pa"></div>
+<script>
+const KEY="trip-planner-v8",$=id=>document.getElementById(id),sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const MODES={plane:["✈️","飛機","#2563eb",700],train:["🚄","高鐵/火車","#16a34a",150],bus:["🚌","巴士","#d97706",60],ferry:["⛴️","渡輪","#0891b2",35],car:["🚗","租車/包車","#7c3aed",70],walk:["🚶","步行","#64748b",5]};
+const DAY=864e5,dms=d=>Date.parse(d+"T00:00:00Z");
+const addDays=(d,n)=>{const x=new Date(dms(d));x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)};
+const md=d=>d?`${+d.slice(5,7)}/${+d.slice(8)}`:"";
+const diff=(a,b)=>Math.round((dms(b)-dms(a))/DAY),fmt=n=>Math.round(n||0).toLocaleString();
+const mk=o=>{const s=Object.assign({date:"",name:"新景點",lat:41.9,lon:12.5,mode:"train",tCost:0,tTime:"",hotel:"",hCost:0,nights:0,aCost:0,fCost:0,oCost:0,note:"",details:""},o);
+  if(!("details" in o)&&s.note){s.details=s.note.split(/。|\n/).map(x=>x.trim()).filter(Boolean).join("\n");s.note=""}return s};
+const SEED=[[0,"台北松山機場 TSA",25.0697,121.5522,"plane",0,"D1 下午從松山機場出發。機票為四段行程合訂:每位成人 TWD 112,147(票價 91,764 + 稅費 20,383),6 位共 TWD 672,882。行李每成人 2×32KG。退票費 TWD 7,314 起,更改費 TWD 0 起。行前確認:出發前一個月查看歐盟 ETIAS 最新公告。護照需有效至離開申根區後 3 個月以上,並載有身分證字號。每人行李以一件 23KG 內為準,因為廉航與國內線託運額度較少。馬爾他需準備英式三孔轉接頭。","長榮 BR190 16:20 TSA → 20:20 HND(商務艙 D,波音 787-10,飛行 3h)","",112147],[0,"東京羽田 Tokyo Haneda(過夜)",35.5494,139.7798,"plane",1,"D1 20:20 抵達羽田,入境領行李後入住羽田周邊飯店,當晚不安排市區行程。隔天 11:05 起飛需重新託運,建議住 T3 航廈周邊以節省時間。","長榮 BR190 16:20 → 20:20(飛行 3h)","東京羽田機場 T3 周邊",0],[1,"哥本哈根 Copenhagen(轉機過夜)",55.6761,12.5683,"plane",1,"D2 北歐航空 11:05 從羽田起飛,17:30 抵達哥本哈根。到 6/12 08:30 的轉機長達 15 小時,行李直掛到羅馬,過夜期間通常只能使用隨身行李。這一晚以休息為主,建議住機場旁,清晨 06:00 前回到機場。請向航空公司確認能否離開機場過夜與行李處理方式。","北歐航空 11:05 HND → 17:30 CPH(班次編號畫面未顯示,原查詢為 SK984;商務艙/豪華經濟艙;HND 至 FCO 全程飛行 31h)","哥本哈根機場旁(只帶隨身行李過夜)",0],[2,"羅馬菲烏米奇諾機場 FCO(抵達)",41.8003,12.2389,"plane",0,"D3 08:30 從哥本哈根起飛,11:05 抵達羅馬菲烏米奇諾機場 T1。已在哥本哈根入境申根區,這裡不需再入境,但要等 6 人的行李,再到 ITA 櫃台重新託運。與 13:30 的 AZ1613 只隔 2 小時 25 分,兩段是不同票、無保護,時間偏緊。","北歐航空 08:30 CPH → 11:05 FCO","",0],[2,"巴里 Bari",41.1171,16.8719,"plane",1,"D3 義大利航空 AZ1613 13:30 羅馬 → 14:35 巴里,抵達後入住巴里市區,下午可在老城區散步、品嚐貓耳朵麵。D4 帶全部行李前往馬泰拉,不再寄放行李。機票每成人 TWD 7,240(票價 5,767 + 稅費 1,473),行李每成人 1×23KG,不可退票,更改費 TWD 1,095 起。畫面只顯示 1 位成人,預算暫以 6 人計算。","義大利航空 AZ1613 13:30 FCO → 14:35 BRI(空中巴士 A319,飛行 1h5m)","巴里(中央車站附近)",7240],[3,"馬泰拉 Matera",40.6664,16.6043,"bus",1,"D4 帶全部行李從巴里搭巴士前往巴西利卡塔大區,探索 Sassi 洞穴城。黃昏欣賞絕美點燈夜景。D4 是週日,巴士和區域火車班次可能減少,請先確認。6 月白天炎熱,建議早晚走 Sassi。洞穴飯店房間數少,6 人要提早訂。階梯多,行李宜輕。","巴士(Flixbus、Marozzi 等,約 1 小時 15 分到 1 小時 40 分)或 FAL 火車(車站在巴里中央車站旁)","馬泰拉洞穴飯店",0],[4,"莫諾波利 Monopoli",40.9515,17.3003,"car",3,"D5 退房後從馬泰拉直接包車前往莫諾波利,不再繞回巴里。下午入住海濱漁村。D5–D7 連住 3 晚,免搬行李。6 月天氣好,可安排海邊散步與海鮮晚餐。","包車(8–9 人座小巴),馬泰拉直達約 1 至 1.5 小時,請向車行確認","莫諾波利(老城區或港口附近,建議訂公寓)",0],[5,"波利尼亞諾 Polignano a Mare",40.9966,17.2186,"train",0,"D6 搭火車造訪懸崖小鎮。傍晚返回莫諾波利,在海景餐廳享用海鮮大餐。","區域火車","莫諾波利",0],[6,"阿爾貝羅貝洛 Alberobello",40.7849,17.237,"train",0,"D7 前往世界遺產蘑菇村深度觀光。時間充裕可順遊奧斯圖尼(Ostuni)白城。","區域火車或自駕(約 30 分鐘)","莫諾波利",0],[7,"巴里機場 BRI",41.1389,16.7606,"train",0,"D8 預留充裕時間前往巴里機場。後段廉航為另外訂票,建議選下午以後的班機,避開 06:30 早班。","火車到巴里中央車站,再轉機場線(全程約 1.5 小時)","",0],[7,"瓦萊塔 Valletta",35.8997,14.5147,"plane",2,"D8 下午漫步舊薄荷街,參觀聖若望副主教座堂。本段為另訂廉航,託運行李需另付費且重量嚴格。請確認 6/17(四)是否有班機。馬爾他使用英式三孔插座。","瑞安航空直飛 BRI → MLA(約 1 小時 20 分)","瓦萊塔老城(先確認有無電梯)",0],[8,"姆迪納 Mdina",35.886,14.403,"bus",0,"D9 全日深入參觀中世紀寧靜之城姆迪納。前往藍洞(Blue Grotto)搭小船。藍洞視海況可能停開,請預留備案。","當地巴士 / 交通","瓦萊塔老城(先確認有無電梯)",0],[9,"拿坡里 Napoli",40.8518,14.2681,"plane",1,"D10 搭機飛抵拿坡里。請確認 6/19(六)是否有班機,住宿先選可免費取消的方案。傍晚於市區漫步,晚餐朝聖百年披薩老店,週六人潮多,建議先訂位或避開尖峰。","瑞安或易捷航空直飛 MLA → NAP(約 1 小時 20 分)","拿坡里(中央車站周邊較方便,Chiaia 或 Santa Lucia 較舒適)",0],[10,"龐貝 Pompeii",40.7497,14.4869,"train",0,"D11 全日探索火山灰凝結的龐貝古城。週日人多,6 月炎熱,建議開門就進場並自備水與帽子。","維蘇威地方鐵道 Circumvesuviana","",0],[10,"蘇連多 Sorrento",40.6263,14.3758,"train",2,"D11 傍晚入住南義度假門戶蘇連多。6 月是旺季,請提早訂房。","Circumvesuviana","蘇連多(老城中心,靠近車站)",0],[11,"卡布里島 Capri",40.5532,14.2222,"ferry",0,"D12 週一出發。清晨進藍洞,下午在安那卡布里搭單人纜車登索拉羅山頂看海景。若遇停航或海況不佳,可與 D13 阿瑪菲對調。","蘇連多碼頭高速快艇往返","蘇連多",0],[12,"波西塔諾 / 阿瑪菲 Positano·Amalfi",40.6281,14.485,"car",0,"D13 週二早上 7:30 前出發,包車遊覽阿瑪菲海岸公路與古鎮。6 月公路常塞車,請預留彈性。","私人包車(早出發)","",0],[12,"拿坡里中央車站",40.8528,14.2615,"car",0,"D13 下午返回拿坡里車站,搭乘 17:00 之後、可改期的高鐵班次。隔天沒有早班機,延誤壓力較小。","私人包車","",0],[12,"米蘭 Milan",45.4642,9.19,"train",3,"D13 搭乘高鐵北上米蘭(約 4.5 小時),晚上入住。D13–D15 連住 3 晚。住中央車站或 Cadorna 周邊,方便 6/25 清晨前往機場。","義大利高鐵(約 4.5 小時,建議買可改期的票)","米蘭(中央車站或 Cadorna 周邊)",0],[13,"科莫湖 Lake Como",45.8081,9.0852,"train",0,"D14 彈性日:可安排半日遊前往近郊科莫湖感受湖光山色,或於市區大教堂周邊採買。若想休息,可取消科莫湖。","捷運 / 區域火車","米蘭(中央車站或 Cadorna 周邊)",0],[14,"米蘭市區",45.4642,9.19,"train",0,"D15 週四可預約參觀《最後的晚餐》壁畫(需提早預約,6 人同一場次,週一休館)、斯福爾扎城堡、大教堂與運河區。運河區用餐不要太晚,隔天 09:20 班機要早起。","市區步行 / 捷運","米蘭(中央車站或 Cadorna 周邊)",0],[15,"米蘭馬爾彭薩機場 MXP(返程)",45.6306,8.7281,"train",0,"D16 清晨從米蘭搭機場快線前往機場。VAT 退稅海關蓋章請先確認在哪個機場辦理(行李直掛東京),並預留 3 小時以上。","機場快線 Malpensa Express(班機 09:20 起飛)","夜宿機上",0],[15,"哥本哈根機場 CPH",55.618,12.6508,"plane",0,"D16 於哥本哈根轉機 1 小時 20 分,兩段都在 T3。這裡也是離開申根區的出境查驗點,行李直掛。","班機 09:20 MXP → 11:25 CPH(轉機 1h20m,行李直掛)","夜宿機上",0],[16,"東京羽田機場 HND",35.5494,139.7798,"plane",0,"D17 6/26 早上 07:55 降落羽田機場,轉搭中午班機返台。轉機約 4 小時 45 分,請確認行李直掛到台北。","班機 12:45 CPH → 07:55(+1) HND(豪華經濟艙/商務艙,MXP 至 HND 全程飛行 15h35m)","",0],[16,"台北松山機場 TSA",25.0697,121.5522,"plane",0,"D17 15:05 抵達台北松山機場,平安回家。","長榮 BR191 12:40 HND → 15:05 TSA(商務艙 D,波音 787-10,飛行 3h25m)","溫暖的家",0]];
+function seed(){const st="2027-06-10";return{title:"歐洲 17 天:東京・哥本哈根・南義・馬爾他・米蘭",start:st,n:6,cur:"TWD",rate:1,cap:0,road:false,stops:SEED.map(r=>mk({date:addDays(st,r[0]),name:r[1],lat:r[2],lon:r[3],mode:r[4],nights:r[5],note:r[6],tTime:r[7],hotel:r[8],tCost:r[9]||0}))}}
+function load(){try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&Array.isArray(v.stops)&&v.stops.length){v.stops=v.stops.map(mk);return Object.assign(seed(),v)}}catch(e){}return seed()}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(T))}catch(e){}}
+let T=load(),act=0,pickIdx=null,roads={},E=null,tok=0,playing=false,dt=0;
+const BK="trip-planner-base",KK="gmaps-key",DEFAULT_KEY="AIzaSyA9mTCpevUY7nKJ6yUv_pPN7_EH6bWO5Eo";
+const map={flyTo:(p,z)=>E&&E.fly(p,z),flyToBounds:b=>E&&E.fit(b,12),fitBounds:b=>E&&E.fit(b,9)};
+const gg=p=>({lat:p[0],lng:p[1]});
+function gkey(){let k=null;try{k=localStorage.getItem(KK)}catch(e){}return k===null?DEFAULT_KEY:k}
+const S=()=>T.stops,num=v=>+v||0;
+function msg(t){$("msg").textContent=t||"";$("msg").hidden=!t;if(t)setTimeout(()=>{$("msg").hidden=true},5000)}
+function hv(a,b){const R=6371,r=x=>x*Math.PI/180,dLa=r(b.lat-a.lat),dLo=r(b.lon-a.lon),h=Math.sin(dLa/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+const hm=h=>h<1?Math.round(h*60)+" 分鐘":Math.floor(h)+" 小時 "+Math.round((h%1)*60)+" 分";
+const rk=i=>S()[i].mode+"|"+S()[i-1].lat+","+S()[i-1].lon+"|"+S()[i].lat+","+S()[i].lon;
+
+/* ---------- 預算 ---------- */
+function calc(){const N=num(T.n)||1,c={tr:0,hot:0,act:0,food:0,oth:0},per=S().map(s=>{const x={tr:num(s.tCost)*N,hot:num(s.hCost)*num(s.nights),act:num(s.aCost)*N,food:num(s.fCost)*N,oth:num(s.oCost)};for(const k in x)c[k]+=x[k];return x.tr+x.hot+x.act+x.food+x.oth});
+  return{c,per,total:per.reduce((a,b)=>a+b,0)}}
+function span(){const d=S().map(s=>s.date).filter(Boolean).sort();return d.length?diff(d[0],d[d.length-1])+1:1}
+function renderBudget(){const {c,per,total}=calc(),N=num(T.n)||1,days=span(),cap=num(T.cap),cu=esc(T.cur);
+  const rows=[["tr","🚄 交通","#2563eb"],["hot","🏨 住宿","#7c3aed"],["act","🎟 門票/活動","#d97706"],["food","🍽 餐飲","#16a34a"],["oth","🧾 其他","#64748b"]];
+  $("tot").textContent="預估 "+T.cur+" "+fmt(total)+(cap&&total>cap?" ⚠️":"");
+  $("bud").innerHTML=`<div class="card"><b>🏨 住宿一覽(共 ${S().reduce((a,s)=>a+num(s.nights),0)} 晚)</b><table>${S().filter(s=>num(s.nights)>0).map(s=>`<tr><td>${esc(s.name)}</td><td>${md(s.date)} → ${md(addDays(s.date,num(s.nights)))}</td><td class="r">${s.nights} 晚</td><td>${esc(s.hotel||"尚未填寫")}</td></tr>`).join("")}</table></div>
+<div class="card"><table>${rows.map(r=>`<tr><td>${r[1]}</td><td class="r">${cu} ${fmt(c[r[0]])}</td><td style="width:35%"><div class="bg"><i style="width:${total?c[r[0]]/total*100:0}%;background:${r[2]}"></i></div></td></tr>`).join("")}
+<tr><td><b>合計</b></td><td class="r"><b>${cu} ${fmt(total)}</b></td><td></td></tr></table></div>
+<div class="card"><table><tr><td>每人</td><td class="r">${cu} ${fmt(total/N)}</td></tr><tr><td>每天(共 ${days} 天)</td><td class="r">${cu} ${fmt(total/days)}</td></tr>
+<tr><td>約合台幣</td><td class="r">NT$ ${fmt(total*num(T.rate))}</td></tr>
+${cap?`<tr><td>預算上限 ${cu} ${fmt(cap)}</td><td class="r ${total>cap?"over":""}">${total>cap?"超出 "+fmt(total-cap):"尚餘 "+fmt(cap-total)}</td></tr>`:""}</table></div>
+<div class="card"><b>各站小計</b><table>${S().map((s,i)=>`<tr><td>${i+1}. ${esc(s.name)}</td><td class="mut">${(s.date||"").slice(5)}</td><td class="r">${fmt(per[i])}</td></tr>`).join("")}</table>
+<p class="mut">計算方式:交通、門票、餐飲 × 人數;住宿 = 每晚整間價格 × 晚數;其他為整團金額。</p></div>`}
+
+/* ---------- 住宿色彩與每日總覽 ---------- */
+const PAL=["#2563eb","#db2777","#16a34a","#d97706","#7c3aed","#0891b2","#dc2626","#65a30d","#0d9488","#c026d3"];
+const cityOf=s=>String(s.name).replace(/\(.*?\)/g,"").replace(/\s*[A-Za-z·\/ ]+$/,"").trim()||s.name;
+const offOf=s=>s.date?diff(T.start,s.date):0;
+function stays(){let k=0;return S().filter(s=>num(s.nights)>0).map(s=>({s,from:offOf(s),n:num(s.nights),c:PAL[k++%PAL.length]}))}
+const stayOn=d=>stays().find(x=>d>=x.from&&d<x.from+x.n);
+const colorOf=i=>{const x=stayOn(offOf(S()[i]));return x?x.c:"#64748b"};
+function renderDays(){const ss=S(),sts=stays(),last=Math.max(...ss.map(offOf)),WD="日一二三四五六";let o='<div class="strip">';
+  for(let d=0;d<=last;d++){const x=stayOn(d),dt=addDays(T.start,d),fl=ss.some(s=>offOf(s)===d&&s.mode==="plane"),f=ss.findIndex(s=>offOf(s)===d);
+    o+=`<div class="sc" data-f="${Math.max(f,0)}" style="background:${x?x.c:"#64748b"}" title="${x?esc(cityOf(x.s))+"過夜":"當晚不住旅館"}"><b>D${d+1}</b>${md(dt)}<br>${WD[new Date(dms(dt)).getUTCDay()]}${fl?" ✈️":""}</div>`}
+  o+='</div><div>'+sts.map(x=>`<span class="lg"><i style="background:${x.c}"></i>${esc(cityOf(x.s))} ${x.n}晚</span>`).join("")+'<span class="lg"><i style="background:#64748b"></i>夜宿機上/返程</span></div>';
+  for(let d=0;d<=last;d++){const dt=addDays(T.start,d),x=stayOn(d),day=ss.map((s,i)=>({s,i})).filter(a=>offOf(a.s)===d);if(!day.length)continue;
+    const modes=[...new Set(day.filter(a=>a.i>0).map(a=>MODES[a.s.mode][0]))].join(" ");
+    const k=x?d-x.from+1:0;
+    o+=`<div class="dc" data-f="${day[0].i}" style="border-left:6px solid ${x?x.c:"#64748b"}"><div class="dh">D${d+1} · ${md(dt)} (${WD[new Date(dms(dt)).getUTCDay()]}) <span class="mut">${modes}</span><div class="mut">${day.map(a=>esc(cityOf(a.s))).join(" → ")}</div></div>`
+     +day.map(a=>`<div class="ds"><span class="ms">${a.i?MODES[a.s.mode][0]:"🏁"}</span><div><b>${esc(a.s.name)}</b>${a.s.tTime?`<div class="mut">${esc(a.s.tTime)}</div>`:""}${detHtml(a.s)}</div></div>`).join("")
+     +`<div class="dl" style="background:${x?x.c:"#64748b"}">${x?`🏨 今晚住 ${esc(cityOf(x.s))}(第 ${k}/${x.n} 晚)<br><small>${esc(x.s.hotel||"住宿尚未填寫")}</small>`:(d===last?"🏠 回到溫暖的家":"🛫 今晚在飛機上")}</div></div>`}
+  $("day").innerHTML=o}
+$("day").addEventListener("click",e=>{const el=e.target.closest("[data-f]");if(el)focus(+el.dataset.f)});
+
+/* ---------- 行程卡片 ---------- */
+const detHtml=s=>{const L=String(s.details||"").split("\n").map(x=>x.replace(/^[-•*]\s*/,"").replace(/^D\d+(?:[–-]D?\d+)?\s+/,"").trim()).filter(Boolean);return L.length?"<ul>"+L.map(x=>"<li>"+esc(x)+"</li>").join("")+"</ul>":""};
+function upDet(i){const e=$("list").querySelector(`details[data-i="${i}"] [data-det]`);if(e)e.innerHTML=detHtml(S()[i])}
+const F=(i,k,l,t="text",x="",w="")=>`<label class="${w}">${l}<input data-k="${k}" type="${t}" value="${esc(S()[i][k])}" ${x}></label>`,NF=(i,k,l)=>F(i,k,l,"number",'min="0" step="any"');
+function segInfo(i){if(!i)return"🏁 起點(交通欄代表從出發地抵達此站的方式,如國際航班)";const a=S()[i-1],b=S()[i],m=MODES[b.mode],d=hv(a,b),r=roads[rk(i)];
+  let t=`${m[0]} 直線約 ${fmt(d)} km,粗估 ${hm(d/m[3]+(b.mode==="plane"?2:0))}`;if(r&&r.dist)t+=`;道路約 ${fmt(r.dist/1000)} km、${hm(r.dur/3600)}`;return t}
+function sum(i){const s=S()[i],el=$("list").querySelector(`details[data-i="${i}"] summary`);if(!el)return;const x=calc().per[i];
+  const c=colorOf(i);el.parentNode.style.borderLeft="6px solid "+c;el.innerHTML=`<span class="n" style="background:${c}">${i+1}</span><span class="nm">${MODES[s.mode][0]} ${esc(s.name)}</span><span class="d">${(s.date||"").slice(5)}</span>${num(s.nights)?`<span class="d">🏨${s.nights}晚</span>`:""}<span class="c">${fmt(x)}</span>`}
+function card(s,i){return`<details data-i="${i}" ${i===act?"open":""}><summary></summary><div class="g">
+${F(i,"date","日期","date")}${F(i,"name","景點 / 城市")}
+${F(i,"lat","緯度","number",'step="any"')}${F(i,"lon","經度","number",'step="any"')}
+<div class="row"><button data-a="search">🔍 依名稱搜尋座標</button><button data-a="pick">📍 在地圖上點選</button></div>
+<div class="sub">📋 行程細節</div><div class="det" data-det>${detHtml(s)}</div>
+<label class="w">編輯細節(每行一項,會以條列顯示)<textarea data-k="details" rows="5" placeholder="例如:08:00 登古城牆&#10;12:00 午餐&#10;18:00 纜車看夕陽">${esc(s.details)}</textarea></label>
+<div class="sub">抵達交通</div>
+<label>方式<select data-k="mode">${Object.entries(MODES).map(([k,v])=>`<option value="${k}" ${s.mode===k?"selected":""}>${v[0]} ${v[1]}</option>`).join("")}</select></label>${NF(i,"tCost","費用(每人)")}
+${F(i,"tTime","時間 / 班次備註","text","","w")}<div class="seg" data-seg>${segInfo(i)}</div>
+<div class="sub">住宿與花費</div>
+${F(i,"hotel","住宿名稱","text","","w")}${NF(i,"hCost","每晚(整間)")}${NF(i,"nights","晚數")}${NF(i,"aCost","門票/活動(每人)")}${NF(i,"fCost","餐飲(每人)")}${NF(i,"oCost","其他(整團)")}
+<label class="w">備註<textarea data-k="note" rows="2">${esc(s.note)}</textarea></label>
+<div class="row"><button data-a="up">↑ 上移</button><button data-a="down">↓ 下移</button><button data-a="del">🗑 刪除</button></div></div></details>`}
+function renderList(){$("list").innerHTML=S().map(card).join("");S().forEach((_,i)=>sum(i));renderBudget();renderDays()}
+function refreshSeg(i){const e=$("list").querySelector(`details[data-i="${i}"] [data-seg]`);if(e)e.textContent=segInfo(i)}
+
+/* ---------- 地圖引擎 ---------- */
+const DOTH=e=>`<div class="tr" style="width:36px;height:36px;font-size:22px;line-height:32px">${e}</div>`;
+const LF={
+ init(){this.m=L.map("map").setView([42,13],5);this.g=L.layerGroup().addTo(this.m);this.setBase();this.m.on("click",e=>onMap(e.latlng.lat,e.latlng.lng));setTimeout(()=>this.m&&this.m.invalidateSize(),300)},
+ setBase(){if(this.t)this.m.removeLayer(this.t);const c=$("base").value==="carto";this.t=L.tileLayer(c?"https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png":"https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap contributors"+(c?" © CARTO":"")}).addTo(this.m);this.w=0;this.t.on("tileerror",()=>{if(!this.w){this.w=1;msg("底圖圖磚載入失敗。請在底圖選單改選 CARTO 或 Google 地圖")}})},
+ hotel(p,t,info,c){L.marker(p,{icon:L.divIcon({className:"",html:`<div class="ht" style="border-color:${c};color:${c}">${t}</div>`,iconSize:[70,22],iconAnchor:[-14,-4]}),zIndexOffset:500}).bindPopup(info).addTo(this.g)},
+ clear(){this.g.clearLayers()},
+ line(p,c,d){L.polyline(p,{color:c,weight:4,opacity:.9,dashArray:d==="d"?"8 8":d==="w"?"2 6":null}).addTo(this.g)},
+ badge(p,t,c){L.marker(p,{icon:L.divIcon({className:"",html:`<div class="tr" style="border-color:${c}">${t}</div>`,iconSize:[28,28]}),interactive:false}).addTo(this.g)},
+ pin(p,i,on,title,cb,c){L.marker(p,{icon:L.divIcon({className:"",html:`<div class="pin ${on?"on":""}" style="border-color:${c};${on?"background:"+c:""}">${i+1}</div>`,iconSize:[26,26]}),title}).on("click",cb).addTo(this.g)},
+ dot(p,e){if(!this.d)this.d=L.marker(p||[0,0],{icon:L.divIcon({className:"",html:DOTH(e||"📍"),iconSize:[36,36]}),zIndexOffset:999,interactive:false}).addTo(this.m);if(p)this.d.setLatLng(p);if(e)this.d.setIcon(L.divIcon({className:"",html:DOTH(e),iconSize:[36,36]}))},
+ dotOff(){if(this.d){this.m.removeLayer(this.d);this.d=null}},
+ fly(p,z){this.m.flyTo(p,z,{duration:1.3})},
+ fit(ps,mz){this.m.flyToBounds(ps,{padding:[60,60],duration:1.5,maxZoom:mz})},
+ destroy(){this.dotOff();this.m.remove();this.m=null}
+};
+const GM={
+ async init(){
+  if(!(window.google&&google.maps)){const k=gkey();if(!k)throw new Error("尚未設定 Google Maps 金鑰,請按 🔑 輸入");
+   await new Promise((res,rej)=>{window.gm_ready=res;window.gm_authFailure=()=>msg("Google 金鑰驗證失敗:請確認已啟用 Maps JavaScript API、帳單,且金鑰的網站限制包含目前網址");
+    const s=document.createElement("script");s.src="https://maps.googleapis.com/maps/api/js?key="+encodeURIComponent(k)+"&callback=gm_ready&loading=async&language=zh-TW";
+    s.onerror=()=>rej(new Error("無法載入 Google Maps"));document.head.appendChild(s)})}
+  this.m=new google.maps.Map($("map"),{center:gg([42,13]),zoom:5,streetViewControl:false});this.o=[];this.zt=0;
+  this.m.addListener("click",e=>onMap(e.latLng.lat(),e.latLng.lng()))},
+ ic(s,f,c,w){return{path:google.maps.SymbolPath.CIRCLE,scale:s,fillColor:f,fillOpacity:1,strokeColor:c,strokeWeight:w}},
+ clear(){this.o.forEach(x=>x.setMap(null));this.o=[]},
+ line(p,c,d){const b={map:this.m,path:p.map(gg),strokeColor:c,zIndex:2},S2=google.maps.SymbolPath;
+  this.o.push(new google.maps.Polyline(d==="d"?{...b,strokeOpacity:0,icons:[{icon:{path:"M 0,-1 0,1",strokeOpacity:1,strokeColor:c,scale:3},offset:"0",repeat:"14px"}]}
+   :d==="w"?{...b,strokeOpacity:0,icons:[{icon:{path:S2.CIRCLE,fillOpacity:1,fillColor:c,strokeColor:c,scale:1.8},offset:"0",repeat:"9px"}]}:{...b,strokeOpacity:.9,strokeWeight:4}))},
+ badge(p,t,c){this.o.push(new google.maps.Marker({map:this.m,position:gg(p),clickable:false,zIndex:5,icon:this.ic(14,"#fff",c,2),label:{text:t,fontSize:"15px"}}))},
+ pin(p,i,on,title,cb,c){const k=new google.maps.Marker({map:this.m,position:gg(p),title,zIndex:50,icon:this.ic(on?13:11,on?c:"#fff",c,3),label:{text:String(i+1),color:on?"#fff":"#222",fontSize:"11px",fontWeight:"700"}});k.addListener("click",cb);this.o.push(k)},
+ dot(p,e){if(!this.d)this.d=new google.maps.Marker({map:this.m,position:gg(p||[42,13]),zIndex:1000,clickable:false,icon:this.ic(18,"#fff","#0f766e",3),label:{text:e||"📍",fontSize:"20px"}});if(p)this.d.setPosition(gg(p));if(e)this.d.setLabel({text:e,fontSize:"20px"})},
+ hotel(p,t,info,c){const k=new google.maps.Marker({map:this.m,position:gg(p),zIndex:60,icon:{path:"M -30,-11 L 30,-11 L 30,11 L -30,11 Z",fillColor:"#fff",fillOpacity:1,strokeColor:c,strokeWeight:2,anchor:new google.maps.Point(-48,-14)},label:{text:t,fontSize:"12px",fontWeight:"700"}});
+  k.addListener("click",()=>{if(!this.iw)this.iw=new google.maps.InfoWindow();this.iw.setContent(info);this.iw.open(this.m,k)});this.o.push(k)},
+ dotOff(){if(this.d){this.d.setMap(null);this.d=null}},
+ async fly(p,z){this.m.panTo(gg(p));const t=++this.zt;let c=Math.round(this.m.getZoom());while(c!==z&&t===this.zt&&this.m){c+=c<z?1:-1;this.m.setZoom(c);await sleep(200)}},
+ fit(ps,mz){this.zt++;const bd=new google.maps.LatLngBounds();ps.forEach(p=>bd.extend(gg(p)));this.m.fitBounds(bd,{top:80,bottom:80,left:80,right:80});
+  google.maps.event.addListenerOnce(this.m,"idle",()=>{if(this.m&&this.m.getZoom()>mz)this.m.setZoom(mz)})},
+ destroy(){this.clear();this.dotOff();google.maps.event.clearInstanceListeners(this.m);this.m=null;$("map").innerHTML=""}
+};
+async function useBase(){const v=$("base").value;try{localStorage.setItem(BK,v)}catch(e){}stop();
+  if(E===LF&&v!=="google"){LF.setBase();return}
+  if(E&&E.destroy)E.destroy();E=null;
+  try{const n=v==="google"?GM:LF;await n.init();E=n;drawMap(true)}
+  catch(err){msg(err.message+"。已改用 CARTO 底圖");$("base").value="carto";await useBase()}}
+const pts=i=>{const r=roads[rk(i)];return r&&r.pts?r.pts:[[S()[i-1].lat,S()[i-1].lon],[S()[i].lat,S()[i].lon]]};
+const midOf=p=>p.length===2?[(p[0][0]+p[1][0])/2,(p[0][1]+p[1][1])/2]:p[p.length>>1];
+const hotelInfo=s=>`<b>${esc(s.hotel||"住宿(尚未填寫)")}</b><br>${md(s.date)} 入住 → ${md(addDays(s.date,num(s.nights)))} 退房,共 ${s.nights} 晚<br>${esc(s.name)}`;
+function drawMap(fit){if(!E)return;E.clear();const ps=[];
+  S().forEach((s,i)=>{ps.push([s.lat,s.lon]);if(i){const m=MODES[s.mode],p=pts(i);
+    E.line(p,m[2],s.mode==="plane"||s.mode==="ferry"?"d":s.mode==="walk"?"w":"");E.badge(midOf(p),m[0],m[2]);
+    if(T.road&&(s.mode==="car"||s.mode==="bus"))road(i)}});
+  S().forEach((s,i)=>E.pin([s.lat,s.lon],i,i===act,s.name,()=>focus(i),colorOf(i)));
+  S().forEach(s=>{if(num(s.nights)>0)E.hotel([s.lat,s.lon],`🏨 ${s.nights} 晚`,hotelInfo(s),(stayOn(offOf(s))||{c:"#7c3aed"}).c)});
+  if(fit&&ps.length)E.fit(ps,9)}
+async function road(i){const k=rk(i);if(roads[k]!==undefined)return;roads[k]=null;const a=S()[i-1],b=S()[i];
+  try{const r=await fetch(`https://router.project-osrm.org/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=full&geometries=geojson`).then(x=>x.json());
+    const q=r.routes&&r.routes[0];roads[k]=q?{pts:q.geometry.coordinates.map(c=>[c[1],c[0]]),dist:q.distance,dur:q.duration}:false}catch(e){roads[k]=false}
+  clearTimeout(dt);dt=setTimeout(()=>{drawMap(false);refreshSeg(i)},200)}
+function focus(i){act=i;const d=$("list").querySelector(`details[data-i="${i}"]`);if(d){d.open=true;d.scrollIntoView({behavior:"smooth",block:"nearest"})}drawMap(false);map.flyTo([S()[i].lat,S()[i].lon],10,{duration:1.2})}
+
+/* ---------- 播放 ---------- */
+function cap(x){const e=$("cap");e.textContent=x||"";e.hidden=!x}
+const capOf=i=>{const s=S()[i];return`第 ${i+1}/${S().length} 站 · ${fmtD(s.date)} · ${i?MODES[s.mode][0]:"🏁"} ${s.name}`};
+function syncList(i){$("list").querySelectorAll("details").forEach(d=>{d.open=+d.dataset.i===i});const d=$("list").querySelector(`details[data-i="${i}"]`);if(d)d.scrollIntoView({behavior:"smooth",block:"nearest"})}
+function stop(){playing=false;tok++;const L=S().length;$("play").textContent=act>=L-1&&act>0?"▶ 重新播放":act>0?"▶ 繼續播放":"▶ 播放路線";if(E)E.dotOff()}
+async function play(){if(playing){stop();return}if(!E)return;playing=true;const my=++tok;$("play").textContent="⏸ 暫停";
+  if(act>=S().length-1)act=0;const s0=S()[act];
+  drawMap(false);syncList(act);cap(capOf(act));E.dot([s0.lat,s0.lon],"📍");E.fly([s0.lat,s0.lon],9);await sleep(1800);
+  for(let i=act+1;i<S().length&&my===tok;i++){const a=S()[i-1],b=S()[i],m=MODES[b.mode],p=pts(i);
+    cap(`${m[0]} ${a.name} → ${b.name}${b.tTime?" · "+b.tTime:""}`);
+    E.fit([[a.lat,a.lon],[b.lat,b.lon]],12);await sleep(1800);if(my!==tok)return;
+    E.dot(null,m[0]);const dur=+$("spd").value*Math.min(2,Math.max(.5,Math.sqrt(hv(a,b)/300))),t0=performance.now(),n=p.length-1;
+    await new Promise(res=>{const f=now=>{if(my!==tok)return res();const k=Math.min(1,(now-t0)/dur),x=k*n,j=Math.min(n-1,Math.floor(x)),r=x-j;
+      E.dot([p[j][0]+(p[j+1][0]-p[j][0])*r,p[j][1]+(p[j+1][1]-p[j][1])*r]);if(k<1)requestAnimationFrame(f);else res()};requestAnimationFrame(f)});
+    if(my!==tok)return;act=i;drawMap(false);syncList(i);cap(capOf(i));E.dot([b.lat,b.lon],"📍");E.fly([b.lat,b.lon],10);await sleep(2200)}
+  if(my===tok){cap("✅ 行程播放完畢");stop();setTimeout(()=>{if(!playing)cap("")},3500)}}
+
+/* ---------- 列印 ---------- */
+const fmtD=d=>d?`${+d.slice(5,7)}/${+d.slice(8)} (${"日一二三四五六"[new Date(dms(d)).getUTCDay()]})`:"";
+function buildPrint(){const {c,per,total}=calc(),N=num(T.n)||1,cu=esc(T.cur),ds=S().map(s=>s.date).filter(Boolean).sort();
+  const rows=[["tr","交通"],["hot","住宿"],["act","門票/活動"],["food","餐飲"],["oth","其他"]];
+  $("pa").innerHTML=`<h1>${esc(T.title)}</h1><p>${ds.length?fmtD(ds[0])+" ~ "+fmtD(ds[ds.length-1])+",共 "+span()+" 天 · ":""}${N} 人 · ${S().length} 站</p>
+<h2>行程總覽</h2><table><tr><th>日期</th><th>地點</th><th>抵達交通</th><th>住宿</th></tr>${S().map(s=>`<tr><td>${fmtD(s.date)}</td><td>${esc(s.name)}</td><td>${MODES[s.mode][0]} ${MODES[s.mode][1]}${s.tTime?" · "+esc(s.tTime):""}</td><td>${esc(s.hotel)}${num(s.nights)?"("+s.nights+" 晚)":""}</td></tr>`).join("")}</table>
+<h2>每站行程細節</h2>${S().map((s,i)=>{const m=MODES[s.mode];return`<div class="ps"><h3>${i+1}. ${fmtD(s.date)} ${esc(s.name)}</h3>
+<p>${i?m[0]+" 交通:"+m[1]+(s.tTime?" · "+esc(s.tTime):""):"🏁 起點"+(s.tTime?" · "+esc(s.tTime):"")}${num(s.tCost)?" · 每人 "+cu+" "+fmt(s.tCost):""}</p>
+${s.hotel?`<p>🏨 住宿:${esc(s.hotel)}${num(s.nights)?" × "+s.nights+" 晚":""}${num(s.hCost)?" · 每晚 "+cu+" "+fmt(s.hCost):""}</p>`:""}${detHtml(s)}${s.note?`<p>備註:${esc(s.note)}</p>`:""}${per[i]?`<p>小計:${cu} ${fmt(per[i])}</p>`:""}</div>`}).join("")}
+${total?`<h2>預算估算</h2><table>${rows.map(r=>`<tr><td>${r[1]}</td><td class="r">${cu} ${fmt(c[r[0]])}</td></tr>`).join("")}<tr><td><b>合計</b></td><td class="r"><b>${cu} ${fmt(total)}</b></td></tr><tr><td>每人</td><td class="r">${cu} ${fmt(total/N)}</td></tr><tr><td>約合台幣</td><td class="r">NT$ ${fmt(total*num(T.rate))}</td></tr></table>`:""}`}
+$("prt").onclick=()=>{buildPrint();window.print()};
+window.addEventListener("beforeprint",buildPrint);
+
+/* ---------- 事件 ---------- */
+let after=0;
+$("list").addEventListener("input",e=>{const el=e.target,k=el.dataset.k;if(!k)return;const i=+el.closest("details").dataset.i;
+  S()[i][k]=el.type==="number"?(el.value===""?0:+el.value):el.value;save();if(k==="details")upDet(i);S().forEach((_,j)=>sum(j));renderBudget();renderDays();refreshSeg(i);if(S()[i+1])refreshSeg(i+1);
+  if(["lat","lon","mode","name","nights","date"].includes(k)){clearTimeout(after);after=setTimeout(()=>drawMap(false),300)}});
+$("list").addEventListener("click",async e=>{const sm=e.target.closest("summary");if(sm){const i=+sm.parentNode.dataset.i;setTimeout(()=>{act=i;drawMap(false);map.flyTo([S()[i].lat,S()[i].lon],9,{duration:1})},0);return}
+  const b=e.target.closest("button[data-a]");if(!b)return;const i=+b.closest("details").dataset.i,a=b.dataset.a,s=S()[i];
+  if(a==="search"){if(!s.name.trim())return;msg("搜尋中…");try{const r=await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=zh-TW&q="+encodeURIComponent(s.name)).then(x=>x.json());
+      if(!r.length){msg("找不到這個地點,請換個關鍵字(可加國家或城市名)");return}s.lat=+(+r[0].lat).toFixed(5);s.lon=+(+r[0].lon).toFixed(5);save();act=i;renderList();drawMap(false);map.flyTo([s.lat,s.lon],10);msg("已找到:"+r[0].display_name)}catch(err){msg("搜尋失敗,請檢查網路")}}
+  else if(a==="pick"){pickIdx=i;msg("請在地圖上點一下要設定的位置")}
+  else if(a==="del"){if(S().length>1&&confirm("刪除這一站?")){S().splice(i,1);act=Math.min(act,S().length-1);save();renderList();drawMap(false)}}
+  else{const j=a==="up"?i-1:i+1;if(j<0||j>=S().length)return;[S()[i],S()[j]]=[S()[j],S()[i]];act=j;save();renderList();drawMap(false)}});
+document.querySelectorAll("[data-h]").forEach(el=>el.addEventListener("input",()=>{const k=el.dataset.h;if(k==="start")return;T[k]=el.type==="number"?num(el.value):el.value;save();renderBudget()}));
+$("start").addEventListener("change",e=>{const v=e.target.value;if(!v)return;const d=diff(T.start,v);S().forEach(s=>{if(s.date)s.date=addDays(s.date,d)});T.start=v;save();renderList()});
+$("add").onclick=()=>{const l=S()[S().length-1];S().push(mk({date:l.date?addDays(l.date,num(l.nights)):T.start,name:"新景點",lat:l.lat,lon:l.lon}));act=S().length-1;save();renderList();drawMap(false);msg("請輸入名稱後按「🔍 依名稱搜尋座標」");const d=$("list").lastElementChild;d&&d.scrollIntoView({behavior:"smooth"})};
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on",x===b));$("plan").hidden=b.dataset.t!=="plan";$("day").hidden=b.dataset.t!=="day";$("bud").hidden=b.dataset.t!=="bud"});
+$("road").onchange=e=>{T.road=e.target.checked;save();drawMap(false)};$("base").onchange=useBase;$("gk").onclick=()=>{const k=prompt("輸入 Google Maps API 金鑰(留空則清除):","");if(k===null)return;try{localStorage.setItem(KK,k.trim())}catch(e){}if($("base").value==="google")location.reload()};$("play").onclick=play;
+$("exp").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(T,null,1)],{type:"application/json"}));a.download=(T.title||"trip")+".json";a.click()};
+$("impb").onclick=()=>$("imp").click();
+$("imp").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const v=JSON.parse(r.result);if(!Array.isArray(v.stops)||!v.stops.length)throw 0;v.stops=v.stops.map(mk);T=Object.assign(seed(),v);act=0;roads={};save();init()}catch(x){alert("檔案格式不正確")}};r.readAsText(f);e.target.value=""};
+$("reset").onclick=()=>{if(confirm("重設為範例行程?目前內容會消失(建議先匯出備份)")){T=seed();act=0;roads={};save();init()}};
+function onMap(la,lo){if(pickIdx==null)return;const s=S()[pickIdx];s.lat=+la.toFixed(5);s.lon=+lo.toFixed(5);act=pickIdx;pickIdx=null;save();renderList();drawMap(false);msg("座標已更新")}
+function init(){stop();["title","start","n","cur","rate","cap"].forEach(k=>$(k).value=T[k]??"");$("road").checked=!!T.road;renderList();E?drawMap(true):useBase()}
+try{const b=localStorage.getItem(BK);if(b)$("base").value=b}catch(e){}
+if(location.protocol==="file:"&&$("base").value==="osm")$("base").value="carto";
+window.addEventListener("resize",()=>{if(E===LF&&LF.m)LF.m.invalidateSize()});
+function boot(){init()}
+if(window.L||$("base").value==="google")boot();
+else{const l=document.createElement("link");l.rel="stylesheet";l.href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css";document.head.appendChild(l);
+  const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js";s.onload=boot;
+  s.onerror=()=>{$("base").value="google";msg("Leaflet 地圖元件載入失敗(網路或防火牆?),已改用 Google 地圖");boot()};document.head.appendChild(s)}
+</script>
+</body>
+</html>
